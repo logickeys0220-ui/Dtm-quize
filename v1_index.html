@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DTM Smart Quiz Tizimi</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2pdf.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    /* Matnlarni belgilashni cheklash (inputlarga ruxsat qoladi) */
+    body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
+    input, textarea { user-select: text !important; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 font-sans flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-blue-900 text-white p-4 shadow-md">
+    <div class="max-w-4xl mx-auto flex justify-between items-center">
+      <h1 class="font-extrabold text-lg tracking-wide">DTM SMART QUIZ</h1>
+      <span class="text-xs bg-blue-800 px-3 py-1 rounded-full border border-blue-700">Anti-Cheat Faol 🛡️</span>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="max-w-4xl w-full mx-auto p-4 my-8" id="app" role="main">
+
+    <!-- START SCREEN -->
+    <section id="start-screen" class="bg-white p-6 md:p-8 rounded-2xl shadow-xl border border-slate-200" aria-labelledby="start-title">
+      <h2 id="start-title" class="text-2xl font-black text-slate-900 mb-2">Test topshirish bo'limi</h2>
+      <p class="text-slate-500 text-sm mb-6">Testni boshlash uchun ismingiz va guruhingizni kiriting. Test davomida boshqa ilovalarga o'tish taqiqlanadi!</p>
+
+      <form id="start-form" class="space-y-4" onsubmit="event.preventDefault(); startQuiz();">
+        <div>
+          <label for="student-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Ism va Familiya</label>
+          <input id="student-name" type="text" placeholder="Masalan: Ali Valiyev" class="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none" required>
+        </div>
+        <div>
+          <label for="student-group" class="block text-xs font-bold text-slate-700 uppercase mb-1">Guruh / Sinf</label>
+          <input id="student-group" type="text" placeholder="Masalan: 101-guruh" class="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none" required>
+        </div>
+
+        <div class="flex gap-3">
+          <button type="submit" class="flex-1 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition">Testni Boshlash 🚀</button>
+          <button type="button" id="restore-btn" class="px-4 py-3 rounded-xl border border-slate-200 hidden">Davom ettirish</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- QUIZ SCREEN -->
+    <section id="quiz-screen" class="hidden bg-white p-6 md:p-8 rounded-2xl shadow-xl border border-slate-200" aria-live="polite">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+        <div>
+          <span id="display-student" class="font-extrabold text-slate-900 block">---</span>
+          <span id="display-group" class="text-xs text-slate-500">---</span>
+          <div id="current-block-name" class="text-xs text-slate-500 mt-1">---</div>
+        </div>
+        <div class="text-right">
+          <div class="bg-red-50 text-red-600 font-extrabold text-sm px-4 py-1.5 rounded-xl border border-red-200">
+            ⚠️ Ogohlantirishlar: <span id="warning-counter">0</span>/1
+          </div>
+          <div class="text-xs text-slate-400 mt-1">Savol: <span id="progress-text">0 / 0</span></div>
+        </div>
+      </div>
+
+      <!-- QUESTION -->
+      <div class="mb-6">
+        <span class="text-xs font-bold text-blue-600 uppercase tracking-wider block mb-1" id="question-meta">Savol</span>
+        <h3 id="question-text" class="text-lg font-bold text-slate-900">---</h3>
+      </div>
+
+      <!-- OPTIONS -->
+      <div id="options-container" class="space-y-3 mb-6" role="list">
+        <!-- Buttons injected by JS -->
+      </div>
+
+      <div class="flex gap-3">
+        <button id="next-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition" onclick="nextQuestion()">Keyingi ▶</button>
+        <button id="finish-btn" class="w-40 bg-slate-900 hover:bg-black text-white font-bold py-3 rounded-xl transition" onclick="finishQuizNormally()">Testni Yakunlash</button>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Klaviatura: A/B/C/D yoki 1/2/3/4 — tanlash, Enter — keyingi.</p>
+    </section>
+
+    <!-- RESULT SCREEN -->
+    <section id="result-screen" class="hidden bg-white p-6 md:p-8 rounded-2xl shadow-xl border border-slate-200 text-center" aria-live="polite">
+      <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-black">✓</div>
+      <h2 class="text-2xl font-black text-slate-900 mb-1">Test Yakunlandi!</h2>
+      <p class="text-slate-500 text-sm mb-6">Sizning natijalaringiz quyida:</p>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 max-w-sm mx-auto mb-6">
+        <p class="text-xs font-bold text-slate-400 uppercase">To'plangan Umumiy Ball</p>
+        <p class="text-4xl font-black text-blue-900 my-1"><span id="res-score">0.0</span> / <span id="max-score">0.0</span></p>
+        <p id="res-status" class="text-xs font-semibold text-green-600">✅ Halol topshirildi</p>
+      </div>
+
+      <div class="flex gap-3 justify-center">
+        <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3.5 rounded-xl shadow-lg transition" onclick="generatePDFCertificate()">📄 Sertifikatni Yuklab Olish (PDF)</button>
+        <button class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-6 py-3.5 rounded-xl transition" onclick="resetAll()">Yangi Test</button>
+      </div>
+
+      <div id="result-breakdown" class="mt-6 text-left max-w-2xl mx-auto"></div>
+    </section>
+
+  </main>
+
+  <!-- CHEAT MODAL -->
+  <div id="cheat-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white max-w-md w-full rounded-2xl p-6 text-center shadow-2xl border-2 border-red-500">
+      <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-600 font-bold text-2xl">⚠️</div>
+      <h3 class="text-2xl font-extrabold text-slate-900 mb-2">DIQQAT! OGOHLANTIRISH</h3>
+      <p class="text-slate-600 text-sm mb-4">Siz test sahifasidan chiqdingiz yoki boshqa ilovaga o'tdingiz. Test jarayonida javoblarni qidirish taqiqlanadi!</p>
+      <div class="bg-red-50 p-3 rounded-xl border border-red-200 mb-6">
+        <p class="text-xs font-bold text-red-700">Qolgan ogohlantirishlar soni: <span id="cheat-count-text" class="text-base font-extrabold">1</span> ta</p>
+        <p class="text-[11px] text-red-600 mt-1">Yana 1 marta chiqib ketsangiz, imtihoningiz avtomatik bekor qilinadi!</p>
+      </div>
+      <button class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl" onclick="closeCheatModal()">Tushundim, testga qaytish ↩️</button>
+    </div>
+  </div>
+
+  <!-- HIDDEN CERTIFICATE TEMPLATE -->
+  <div id="certificate-wrapper" class="hidden">
+    <div id="certificate-template" class="w-[900px] p-10 bg-white text-slate-800 border-[12px] border-blue-900 font-sans relative shadow-2xl mx-auto">
+      <div class="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
+        <h1 class="text-[120px] font-black tracking-widest text-blue-900">DTM TEST</h1>
+      </div>
+
+      <div class="border-b-2 border-blue-900 pb-5 mb-6">
+        <div class="flex justify-between items-center mb-3 text-xs font-bold text-slate-500">
+          <span>SERIYA: DTM-2026-CERT</span>
+          <span id="cert-date">SANA: --.--.2026</span>
+        </div>
+        <div class="text-center">
+          <h1 class="text-2xl font-black text-blue-950 uppercase tracking-wider">BILIM VA MALAKALARNI BAHOLASH AGENTLIGI</h1>
+          <p class="text-xs font-bold text-blue-700 mt-1 uppercase tracking-widest">Nationally Recognized Test Result Certificate</p>
+        </div>
+      </div>
+
+      <div class="text-center my-6">
+        <p class="text-xs uppercase font-bold text-slate-400 tracking-widest">Ushbu sertifikat egasiga beriladi:</p>
+        <h2 id="cert-student-name" class="text-3xl font-extrabold text-slate-900 my-2 underline decoration-blue-600 decoration-2">---</h2>
+        <p id="cert-student-group" class="text-xs font-medium text-slate-600">Guruh / Sinf: ---</p>
+      </div>
+
+      <div class="bg-blue-50/80 border-2 border-blue-200 rounded-2xl p-4 text-center my-6 max-w-xs mx-auto">
+        <p class="text-[10px] font-extrabold uppercase text-blue-800 tracking-widest mb-0.5">To'plangan Umumiy Ball</p>
+        <div class="text-4xl font-black text-blue-950">
+          <span id="cert-total-score">0.0</span> <span class="text-sm font-bold text-slate-400">/ 216.0</span>
+        </div>
+        <p id="cert-percent" class="text-xs font-bold text-blue-600 mt-1">Umumiy ko'rsatkich: 0%</p>
+      </div>
+
+      <div class="mb-8">
+        <table class="w-full text-left border-collapse border border-slate-300 text-xs">
+          <thead>
+            <tr class="bg-blue-900 text-white font-bold uppercase text-[11px]">
+              <th class="p-2.5 border border-slate-300">Blok / Fan Nomi</th>
+              <th class="p-2.5 border border-slate-300 text-center">Savollar</th>
+              <th class="p-2.5 border border-slate-300 text-center">To'g'ri Javob</th>
+              <th class="p-2.5 border border-slate-300 text-right">To'plangan Ball</th>
+            </tr>
+          </thead>
+          <tbody id="cert-table-body" class="divide-y divide-slate-200 font-medium">
+            <!-- JS to populate -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-between items-end border-t border-slate-200 pt-5 mt-6">
+        <div class="text-left">
+          <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Testni o'tkazuvchi mas'ul / Rahbar:</p>
+          <div class="my-1.5 border-b-2 border-slate-800 w-44 pb-0.5">
+            <span class="font-serif italic text-base text-blue-950 font-bold block">A. Abdullayev</span>
+          </div>
+          <h4 class="text-xs font-black text-slate-900 tracking-wide uppercase">ASADBEK ABDULLAYEV</h4>
+          <p class="text-[10px] font-semibold text-blue-700">Loyiha rahbari va bosh ko'zdan kechiruvchi</p>
+        </div>
+
+        <div class="text-center">
+          <div class="w-20 h-20 border-2 border-dashed border-blue-900 rounded-full flex flex-col items-center justify-center text-[9px] font-bold text-blue-900 rotate-[-10deg] opacity-80 bg-blue-50/40">
+            <span>DTM ONLAYN</span>
+            <span>NAZORAT MUXRI</span>
+            <span class="text-[8px] font-normal">2026</span>
+          </div>
+        </div>
+
+        <div class="text-right">
+          <p class="text-xs text-slate-600 font-medium">Sertifikat holati: <span class="font-bold text-green-600">HAQIQIY</span></p>
+          <p class="text-[9px] text-slate-400 mt-0.5">Elektron shaklda shakllantirilgan</p>
+          <p class="text-[9px] font-mono text-slate-400">ID: DTM-2026-AA</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- App JS -->
+  <script src="js/app.js"></script>
+</body>
+</html>
