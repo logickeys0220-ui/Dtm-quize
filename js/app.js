@@ -20,7 +20,7 @@
   // App state
   let state = {
     student: { name: '', group: '' },
-    blocks: [], // { type: 'tanlov'|'majburiy', name, questions: [{text, options, correct}], pointsPerQuestion } 
+    blocks: [], // { type: 'tanlov'|'majburiy', name, questions: [{text, options, correct}], pointsPerQuestion }
     currentBlockIndex: 0,
     currentQuestionIndex: 0,
     answers: {}, // "blockIndex-qIndex": selectedOption
@@ -62,15 +62,49 @@
   };
 
   // Inits
-  function init() {
+  async function init() {
+    await tryLoadExternalQuestions();
     buildBlocks();
     bindStartForm();
     loadState();
     setupKeyboard();
   }
 
-  // Build blocks + sample questions (placeholder). Replace questions with real dataset later.
+  // Try to load external questions from js/questions.json
+  async function tryLoadExternalQuestions() {
+    try {
+      const res = await fetch('/js/questions.json', { cache: 'no-store' });
+      if (!res.ok) {
+        // try raw.githubusercontent URL (useful when testing)
+        const rawUrl = 'https://raw.githubusercontent.com/logickeys0220-ui/Dtm-quize/main/js/questions.json';
+        const r2 = await fetch(rawUrl, { cache: 'no-store' });
+        if (!r2.ok) return;
+        const parsed = await r2.json();
+        if (parsed && Array.isArray(parsed.blocks)) {
+          window.EXTERNAL_QUESTIONS = parsed.blocks;
+          console.log('Loaded external questions from raw.githubusercontent');
+        }
+        return;
+      }
+      const parsed = await res.json();
+      if (parsed && Array.isArray(parsed.blocks)) {
+        window.EXTERNAL_QUESTIONS = parsed.blocks;
+        console.log('Loaded external questions from /js/questions.json');
+      }
+    } catch (e) {
+      console.warn('External questions not loaded:', e);
+    }
+  }
+
+  // Build blocks + sample questions (placeholder). If external questions are found, use them.
   function buildBlocks() {
+    // If external questions loaded, use them directly
+    if (window.EXTERNAL_QUESTIONS && Array.isArray(window.EXTERNAL_QUESTIONS) && window.EXTERNAL_QUESTIONS.length) {
+      state.blocks = window.EXTERNAL_QUESTIONS;
+      console.log('Using external questions, blocks:', state.blocks.length);
+      return;
+    }
+
     state.blocks = [];
 
     for (let b = 0; b < TANLOV_BLOCK_COUNT; b++) {
@@ -315,7 +349,8 @@
     breakdown.forEach(b => {
       const div = document.createElement('div');
       div.className = 'p-3 border rounded-xl bg-white';
-      div.innerHTML = `<div class="flex justify-between"><div><strong>${b.name}</strong><div class="text-xs text-slate-500">${b.correct} ta to'g'ri javob / ${b.questions} ta</div></div><div class="text-right"><div class="text-lg font-extrabold">${b.blockScore.toFixed(1)}</div><div class="text-xs text-slate-400">ball</div></div></div>`;
+      div.innerHTML = `<div class="flex justify-between"><div><strong>${b.name}</strong><div class="text-xs text-slate-500">${b.correct} ta to'g'ri javob / ${b.questions} ta</div></div><div`;
+      // simple breakdown - avoid heavy markup here
       list.appendChild(div);
     });
     els.resultBreakdown.appendChild(list);
@@ -467,7 +502,7 @@
 
   function escapeHtml(s) {
     if (!s) return '';
-    return s.replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[m]; });
+    return s.replace(/[&<>'"]/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[m]; });
   }
 
   // Keyboard
@@ -497,7 +532,9 @@
 
   // Init on load
   window.addEventListener('DOMContentLoaded', () => {
-    init();
+    // call async init and catch errors
+    init().catch(err => console.error('Init error:', err));
+
     // If there is saved state and quiz active, offer restore
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
