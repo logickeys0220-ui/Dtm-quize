@@ -1,0 +1,39 @@
+name: Generate Questions with OpenAI
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Generate questions via OpenAI
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          node scripts/generateQuestions.js
+
+      - name: Commit and push questions.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain | grep -q "js/questions.json"; then
+            git add js/questions.json
+            git commit -m "chore: generate js/questions.json via OpenAI"
+            git push origin HEAD:main
+            echo "Committed and pushed js/questions.json"
+          else
+            echo "No changes to js/questions.json"
+          fi
